@@ -1,30 +1,118 @@
-# Python Workflow Definition demo
+# Python Workflow Definition in NOMAD
 
-This branch is a reproducible NOMAD development distribution for demonstrating
-the Python Workflow Definition (PWD) parser in the NOMAD GUI. It pins NOMAD,
-the GUI, the PWD parser, the electronic and atomistic parsers, and the run
-schema as Git submodules.
+This demonstration imports Python Workflow Definition (PWD) graphs into NOMAD,
+groups connected helper functions into expandable stages, and links calculation
+tasks to parsed calculation records. Importing a workflow does **not** execute it.
 
-## Clone the demo
+## View without installing
 
-Prerequisites:
+[Download the two-slide overview](slides/PWD_Support_in_NOMAD_Overview.pptx).
+The editable deck includes paper/code citations and speaking notes.
 
-- Git
-- Docker with `docker compose`
-- [uv](https://docs.astral.sh/uv/)
+![PWD context and NOMAD integration](slides/slide_1_preview.png)
+![Quantum ESPRESSO workflow in NOMAD](slides/slide_2_preview.png)
 
-Clone the demo branch together with all pinned submodules:
+The original PWD concept and energy–volume example are described in
+[Janssen et al., arXiv:2505.20366](https://arxiv.org/abs/2505.20366).
+The bundled `data_export.zip` is a **demonstration fixture with mock calculation
+data**, not a new scientific result or a reproduction of the paper's results.
+
+## Launch the demo
+
+Prerequisites: Git, [uv](https://docs.astral.sh/uv/) **0.11.28 or newer**,
+and a running Docker engine with Docker Compose v2 supporting `--wait`.
+Allow at least 8 GB RAM for Docker. Python 3.12 is selected by `.python-version`;
+uv can download it. Initial dependency downloads and Keycloak startup can take a
+few minutes, especially on Apple Silicon (the test Keycloak image uses amd64).
+The checked setup uses macOS/Colima; Linux and Windows have not been verified.
 
 ```bash
-git clone \
-  --branch demo/python-workflow-definition \
-  --recurse-submodules \
-  https://github.com/JFRudzinski/nomad-distro-dev.git \
-  nomad-distro-dev-pwd-demo
+git clone --branch demo/python-workflow-definition --recurse-submodules \
+  https://github.com/JFRudzinski/nomad-distro-dev.git nomad-distro-dev-pwd-demo
 cd nomad-distro-dev-pwd-demo
+uv sync --frozen
+uv run --frozen poe setup
+uv run --frozen poe start
 ```
 
-For an existing clone:
+Keep the last command running, then open
+**<http://localhost:18000/nomad-oasis/gui/v2/>**.
+Log in with the local test account: username **`test`**, password **`password`**.
+This is a local development configuration with public test credentials.
+
+`poe setup` prepares local Keycloak imports and waits for Elasticsearch, MongoDB,
+Temporal, and Keycloak. `poe start` loads the tracked
+[`nomad.yaml`](nomad.yaml) explicitly. Runtime data and generated imports live
+under ignored `.pwd-demo/`; an existing root `nomad.yaml` is not used by this task.
+
+## Try the workflows
+
+In **Uploads**, create an upload and select one archive from [`data/`](data).
+Every ZIP contains a named top-level directory so extracted files stay together.
+
+| Archive | What to inspect |
+| --- | --- |
+| [`data_export.zip`](data/data_export.zip) | Full demo: six QE calculations, three expandable helper stages, and links to parsed calculation records. |
+| [`quantum_espresso.zip`](data/quantum_espresso.zip) | Recipe only: calculation tasks and helper stages render without calculation files. |
+| [`arithmetic.zip`](data/arithmetic.zip) | Three Python functions remain at the top level, with source-path metadata. |
+
+Wait for processing, open the entry with mainfile `workflow.json`, and inspect its
+**Workflow** card. For `data_export.zip`:
+
+1. Set the task range/filter to **`0:9`** if the last stages are outside the
+   default displayed range. The overview has six calculation tasks and three
+   utility stages.
+2. Expand a utility stage by clicking its rectangle. Connected helper functions
+   should appear inside, with connections to the surrounding stages.
+3. Expand a calculation task, then click its title to open its parsed QE record.
+   Inspect the structure and calculation metadata.
+
+The graph supplies `working_directory` inputs; these are part of the published
+example. The parser uses the graph's execution context and NOMAD's parser
+registry to identify calculation files. A directory must have exactly one
+parser-matched entry-producing file before its task becomes a reference. There
+is no special `.out` rule. Function source paths are inferred metadata, not
+attached source files.
+
+For a repeatable API check, leave NOMAD running and use another terminal:
+
+```bash
+uv run --frozen poe demo-check
+```
+
+This logs in as `test`, creates a fixture upload, verifies the three connected
+helper groups, and opens all six calculation archives through the API. It prints
+the workflow entry URL for the visual check. Each run creates an upload; to
+recheck one, use `uv run --frozen poe demo-check --upload-id <id>`.
+
+## Reproducible source versions
+
+The distro's Git links and committed `uv.lock` are authoritative. Use
+`git submodule update --init --recursive` to restore them; avoid
+`git submodule update --remote` for this demo.
+
+| Package | Tested revision |
+| --- | --- |
+| NOMAD | `9b101b103951` |
+| NOMAD GUI | `8e3688eaa2a5` |
+| PWD parser | `6680604f228e` ([PR #18](https://github.com/FAIRmat-NFDI/nomad-parser-python-workflow-definition/pull/18)) |
+| Electronic parsers | `95207c87b75b` |
+| Atomistic parsers | `c782e592159e` |
+| Run schema | `4bc2282fdd59` |
+| PWD library, FAIRmat fork | `ec58aedf5f28` |
+
+Some historical source branches were deleted after merging. The immutable pins
+remain publicly fetchable; `.gitmodules` names maintained branches as update
+hints. A leading space in `git submodule status` confirms a matching pin.
+
+The PWD fork is synchronized with upstream `782908a2022d` and retains optional
+function-node `output` and `working_directory` metadata. The
+[upstream proposal branch](https://github.com/FAIRmat-NFDI/python-workflow-definition/tree/feature/function-execution-metadata)
+documents that small extension. Connected utility grouping, function provenance,
+and NOMAD calculation references live in the parser; the original integration
+was merged in [PR #17](https://github.com/FAIRmat-NFDI/nomad-parser-python-workflow-definition/pull/17).
+
+To update an existing clean demo clone:
 
 ```bash
 git fetch origin
@@ -32,110 +120,31 @@ git switch demo/python-workflow-definition
 git pull --ff-only
 git submodule sync --recursive
 git submodule update --init --recursive
+uv sync --frozen
 ```
 
-Do not use `git submodule update --remote` for the demo. The distro commit pins
-the tested submodule revisions; `--remote` would move them to newer branch tips.
+## Stop and troubleshoot
 
-## Pinned source revisions
+Stop `poe start` with **Ctrl-C**, then run `docker compose down` from the demo
+root. MongoDB and Elasticsearch volumes and `.pwd-demo/` are retained for the
+next run. Temporal's development server resets its execution history on restart;
+let uploads finish processing before stopping. Do not pass `-v` unless you
+intend to delete the demo databases.
 
-The Git links in the distro commit are authoritative. The branches below record
-where each tested commit came from.
+The Compose project is `nomad-pwd-demo` and uses no fixed container names. Its
+loopback-only host ports are **18000** (NOMAD), **18008** (Keycloak), **19200**
+(Elasticsearch), **27018** (MongoDB), **17233** (Temporal), and **18080** (Temporal
+UI). It can coexist with the usual NOMAD ports. Run one copy of this demo stack
+at a time; stop its earlier process before starting another copy.
 
-| Package | Source branch | Pinned commit |
-| --- | --- | --- |
-| `nomad-FAIR` | `develop` | `9b101b103951` |
-| `nomad-gui` | `fix-coarse-grained-particle-visualization` | `8e3688eaa2a5` |
-| `nomad-parser-python-workflow-definition` | `main` | `303e04f57b50` |
-| `electronic-parsers` | `develop` | `95207c87b75b` |
-| `atomistic-parsers` | `fix-publishing-python` | `c782e592159e` |
-| `nomad-schema-plugin-run` | `fix-publishing-python` | `4bc2282fdd59` |
+If infrastructure startup times out, inspect `docker compose ps` and
+`docker compose logs --tail 50 keycloak`, then rerun `uv run --frozen poe setup`
+when services are healthy. If Docker cannot be reached, start Docker Desktop or
+your Colima VM first.
 
-You can verify the checkout with:
-
-```bash
-git submodule status
-```
-
-A leading space on every line means that each submodule matches the revision
-pinned by this branch. A `+` means that a checkout has moved away from the pin.
-
-## Start NOMAD and the GUI
-
-From the distro root:
+After parser changes, restart NOMAD and reprocess/re-upload the example; browser
+refresh alone does not rebuild stored archives. For parser checks:
 
 ```bash
-uv sync
-uv run poe setup
-uv run poe start
-```
-
-`poe setup` starts Elasticsearch, MongoDB, Temporal, and the local Keycloak
-test server and creates `nomad.yaml` when it is absent. Keep `poe start`
-running while using the demo.
-
-Open:
-
-<http://localhost:8000/nomad-oasis/gui/v2/>
-
-Use the local test account when an upload requires login:
-
-- username: `test`
-- password: `password`
-
-## Upload the examples
-
-Create a new upload in the GUI and upload one archive at a time from this
-directory:
-
-- `data/quantum_espresso.zip` — recipe-only QE workflow. The calculation tasks
-  stay at the top level and connected Python helper stages become separate
-  utility subworkflows.
-- `data/data_export.zip` — exported QE workflow with calculation data. Use this
-  for the full demo: calculation tasks link to parsed QE entries and utility
-  functions are grouped by connected component.
-- `data/arithmetic.zip` — pure Python workflow. With no external execution
-  tasks, all function calls remain at the top level instead of being placed in
-  a synthetic utility subworkflow.
-
-After processing finishes, open the entry whose main file is `workflow.json`,
-then inspect its **Workflow** card.
-
-For `data_export.zip`, verify that:
-
-1. the workflow layout renders without a `data is undefined` error;
-2. QE calculation nodes are visible at the top level;
-3. each connected helper stage is represented by its own expandable utility
-   subworkflow; and
-4. calculation nodes with a uniquely parser-matched file link to their NOMAD
-   entries.
-
-The parser deliberately does not treat arbitrary `.out` files as references.
-The PWD graph identifies execution directories, and NOMAD's parser registry
-must identify exactly one entry-producing file in a directory before the task
-is converted to a reference.
-
-## Stop or restart
-
-Stop the foreground NOMAD process with `Ctrl-C`, then stop the infrastructure:
-
-```bash
-docker compose down
-```
-
-The compose file uses fixed `nomad_*` container names. If startup reports that
-a name such as `nomad_temporal` is already in use, first run `docker compose
-down` in the other NOMAD distro checkout that owns those containers, then
-start this demo again.
-
-After parser or configuration changes, restart `uv run poe start` and reprocess
-or re-upload the example. Refreshing the browser alone does not rebuild an
-already processed archive.
-
-## Parser verification
-
-The parser tests can be run from the distro root with:
-
-```bash
-uv run --directory packages/nomad-parser-python-workflow-definition pytest -q
+uv run --frozen pytest -q packages/nomad-parser-python-workflow-definition/tests
 ```

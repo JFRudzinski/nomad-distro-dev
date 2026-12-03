@@ -1,3 +1,12 @@
+# Python Workflow Definition demo
+
+This branch contains a pinned NOMAD demo. **Start with the
+[demo guide](dev_notes/python_workflow_definition_demo/README.md)** for setup,
+example uploads, and slides you can view without installing NOMAD.
+
+The general development-distribution instructions below are retained for
+developers; use the demo guide's commands and configuration on this branch.
+
 Start by forking this [main repository](https://github.com/FAIRmat-NFDI/nomad-distro-dev) that will house all your plugins.
 
 # NOMAD Dev Distribution

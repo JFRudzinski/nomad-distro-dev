@@ -1,0 +1,26 @@
+# Local-only demonstration; loaded explicitly by `poe start`.
+services:
+  mode: development
+  api_port: 18000
+  upload_limit: 100
+keycloak:
+  server_url: http://localhost:18008/
+  public_server_url: http://localhost:18008/
+  realm_name: fairdi_nomad_test
+elastic:
+  host: localhost
+  port: 19200
+  entries_index: nomad_pwd_demo_entries
+mongo:
+  host: localhost
+  port: 27018
+  db_name: nomad_pwd_demo
+temporal:
+  host: localhost
+  port: 17233
+  namespace: default
+fs:
+  tmp: .pwd-demo/fs/tmp
+  staging: .pwd-demo/fs/staging
+  public: .pwd-demo/fs/public
+  actions: .pwd-demo/fs/actions

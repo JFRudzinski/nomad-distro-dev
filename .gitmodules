@@ -5,11 +5,11 @@
 [submodule "packages/atomistic-parsers"]
 	path = packages/atomistic-parsers
 	url = https://github.com/nomad-coe/atomistic-parsers.git
-	branch = fix-publishing-python
+	branch = develop
 [submodule "packages/nomad-schema-plugin-run"]
 	path = packages/nomad-schema-plugin-run
 	url = https://github.com/nomad-coe/nomad-schema-plugin-run.git
-	branch = fix-publishing-python
+	branch = develop
 [submodule "packages/electronic-parsers"]
 	path = packages/electronic-parsers
 	url = https://github.com/nomad-coe/electronic-parsers.git
@@ -17,8 +17,8 @@
 [submodule "packages/nomad-parser-python-workflow-definition"]
 	path = packages/nomad-parser-python-workflow-definition
 	url = https://github.com/FAIRmat-NFDI/nomad-parser-python-workflow-definition.git
-	branch = main
+	branch = fix/pwd-demo-reproducibility
 [submodule "packages/nomad-gui"]
 	path = packages/nomad-gui
 	url = https://gitlab.mpcdf.mpg.de/nomad-lab/nomad-gui.git
-	branch = fix-coarse-grained-particle-visualization
+	branch = develop
