@@ -1,0 +1,216 @@
+"""Exercise the prepared PWD demo with fresh example and nested-directory uploads."""
+
+import argparse
+import io
+import json
+import time
+import zipfile
+from datetime import UTC, datetime
+from pathlib import Path
+from urllib.parse import quote, urlencode
+
+from check import API, TOKEN_URL, request_json
+
+NOTES = Path(__file__).resolve().parent
+RUNTIME = NOTES.parents[1] / ".pwd-demo/full-test"
+
+
+def nested_fixture():
+    with zipfile.ZipFile(NOTES / "data/data_export.zip") as archive:
+        files = {
+            item.filename: archive.read(item)
+            for item in archive.infolist()
+            if not item.is_dir()
+        }
+    graph_path = next(name for name in files if name.endswith("/workflow.json"))
+    prefix = graph_path.rsplit("/", 1)[0]
+    graph = json.loads(files[graph_path])
+    moves = {}
+    for node in graph["nodes"]:
+        if node["id"] in (2, 8):
+            old_dir = Path(node["working_directory"]).name
+            branch = "branch_a" if node["id"] == 2 else "branch_b"
+            node["working_directory"] = f"{branch}/run_1"
+            moves[f"{prefix}/{old_dir}/"] = f"{prefix}/{branch}/run_1/"
+    files[graph_path] = json.dumps(graph).encode()
+    decoy = next(
+        content for name, content in files.items() if name.endswith("/scf.out")
+    )
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        for name, content in files.items():
+            for old, new in moves.items():
+                if name.startswith(old):
+                    name = new + name[len(old) :]
+                    break
+            archive.writestr(name, content)
+        archive.writestr(f"{prefix}/run_1/scf.out", decoy)
+    return buffer.getvalue()
+
+
+def wait_for_upload(upload_id, headers):
+    deadline = time.monotonic() + 180
+    while True:
+        upload = request_json(f"{API}/uploads/{upload_id}", headers=headers)["data"]
+        if not upload.get("process_running") and upload.get("process_status") in {
+            "SUCCESS",
+            "FAILURE",
+        }:
+            assert upload["process_status"] == "SUCCESS", upload.get("errors")
+            assert upload.get("failed_entries_count", 0) == 0, upload
+            return upload
+        if time.monotonic() > deadline:
+            raise RuntimeError(f"Upload timed out: {upload_id}")
+        time.sleep(2)
+
+
+def check_fixture(name, data, headers):
+    query = urlencode(
+        {
+            "file_name": f"{name}.zip",
+            "upload_name": f"PWD full test {datetime.now(UTC).date().isoformat()} — {name}",
+        }
+    )
+    upload_id = request_json(
+        f"{API}/uploads?{query}",
+        data=data,
+        headers={**headers, "Content-Type": "application/zip"},
+    )["upload_id"]
+    print(f"{name}: created {upload_id}", flush=True)
+    wait_for_upload(upload_id, headers)
+    return inspect_fixture(name, upload_id, headers)
+
+
+def inspect_fixture(name, upload_id, headers):
+    entries = request_json(
+        f"{API}/uploads/{upload_id}/entries?page_size=100", headers=headers
+    )["data"]
+    workflow_entry = next(
+        entry
+        for entry in entries
+        if entry.get(
+            "mainfile", entry.get("entry_metadata", {}).get("mainfile", "")
+        ).endswith("workflow.json")
+    )
+    entry_id = workflow_entry["entry_id"]
+    archive = request_json(
+        f"{API}/uploads/{upload_id}/archive/{entry_id}", headers=headers
+    )["data"]["archive"]
+    workflow = archive["workflow2"]
+    tasks = workflow["tasks"]
+    utilities = [
+        task for task in tasks if task.get("name", "").startswith("Utility Functions")
+    ]
+    references = [task["task"] for task in tasks if task.get("task")]
+    functions = [
+        node for node in workflow["pwd_nodes"] if node.get("node_type") == "function"
+    ]
+    assert functions and all(
+        node.get("function_source", {}).get("source_path") for node in functions
+    )
+    if name == "arithmetic":
+        assert len(tasks) == 3 and not utilities and not references
+        assert all(task.get("section") for task in tasks)
+    else:
+        assert len(tasks) == 9
+        assert [len(task["tasks"]) for task in utilities] == [2, 6, 3]
+        assert all(task.get("inputs") and task.get("outputs") for task in utilities)
+        assert all(
+            child.get("section") for task in utilities for child in task["tasks"]
+        )
+        assert len(references) == (0 if name == "quantum_espresso" else 6)
+    targets = []
+    for reference in references:
+        path = reference.split("/archive/mainfile/", 1)[1].split("#", 1)[0]
+        calculation = request_json(
+            f"{API}/uploads/{upload_id}/archive/mainfile/{quote(path, safe='/')}",
+            headers=headers,
+        )["data"]["archive"]
+        assert calculation.get("run") and calculation.get("workflow2")
+        targets.append({"path": path, "entry_id": calculation["metadata"]["entry_id"]})
+    if name == "data_export_nested":
+        actual = {target["path"] for target in targets}
+        assert "data_export/branch_a/run_1/scf.out" in actual
+        assert "data_export/branch_b/run_1/scf.out" in actual
+        assert "data_export/run_1/scf.out" not in actual
+        assert len({target["entry_id"] for target in targets}) == 6
+    result = {
+        "name": name,
+        "upload_id": upload_id,
+        "workflow_id": entry_id,
+        "url": f"http://localhost:18000/nomad-oasis/gui/v2/projects/{upload_id}/entries/{entry_id}",
+        "entries": len(entries),
+        "tasks": len(tasks),
+        "utility_group_sizes": [len(task["tasks"]) for task in utilities],
+        "function_sources": len(functions),
+        "targets": targets,
+    }
+    print(json.dumps(result), flush=True)
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--reprocess-existing",
+        action="store_true",
+        help="Reprocess uploads from the previous results file",
+    )
+    args = parser.parse_args()
+    token = request_json(
+        TOKEN_URL,
+        data=urlencode(
+            {
+                "client_id": "nomad_public",
+                "grant_type": "password",
+                "username": "test",
+                "password": "password",
+            }
+        ).encode(),
+    )["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+    RUNTIME.mkdir(parents=True, exist_ok=True)
+    results_path = RUNTIME / "results.json"
+    results = json.loads(results_path.read_text()) if args.reprocess_existing else []
+    if not args.reprocess_existing:
+        for name in [
+            "arithmetic",
+            "quantum_espresso",
+            "data_export",
+            "data_export_nested",
+        ]:
+            data = (
+                nested_fixture()
+                if name == "data_export_nested"
+                else (NOTES / f"data/{name}.zip").read_bytes()
+            )
+            if name == "data_export_nested":
+                (RUNTIME / f"{name}.zip").write_bytes(data)
+            results.append(check_fixture(name, data, headers))
+            results_path.write_text(json.dumps(results, indent=2) + "\n")
+    for index, original in enumerate(results):
+        upload_id = original["upload_id"]
+        request_json(
+            f"{API}/uploads/{upload_id}/action/process", data=b"", headers=headers
+        )
+        wait_for_upload(upload_id, headers)
+        reprocessed = inspect_fixture(original["name"], upload_id, headers)
+        for field in (
+            "workflow_id",
+            "entries",
+            "tasks",
+            "utility_group_sizes",
+            "function_sources",
+            "targets",
+        ):
+            assert reprocessed[field] == original[field], (field, original, reprocessed)
+        reprocessed["reprocessed"] = True
+        results[index] = reprocessed
+        results_path.write_text(json.dumps(results, indent=2) + "\n")
+    print(
+        f"API checks and reprocessing passed for all four uploads. Results: {results_path}"
+    )
+
+
+if __name__ == "__main__":
+    main()

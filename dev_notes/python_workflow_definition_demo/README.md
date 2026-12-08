@@ -47,7 +47,9 @@ under ignored `.pwd-demo/`; an existing root `nomad.yaml` is not used by this ta
 
 ## Try the workflows
 
-In **Uploads**, create an upload and select one archive from [`data/`](data).
+Open **Projects → New Project**, enter a project name, attach an archive from
+[`data/`](data) with **Add Files**, and choose **Create**. Open the project's
+**Entries** tab after processing.
 Every ZIP contains a named top-level directory so extracted files stay together.
 
 | Archive | What to inspect |
@@ -85,6 +87,19 @@ helper groups, and opens all six calculation archives through the API. It prints
 the workflow entry URL for the visual check. Each run creates an upload; to
 recheck one, use `uv run --frozen poe demo-check --upload-id <id>`.
 
+For the complete example and nested-directory regression check, including
+reprocessing the uploads:
+
+```bash
+.venv/bin/python dev_notes/python_workflow_definition_demo/check_full_demo.py
+```
+
+This creates four local test projects. The nested fixture contains two separate
+`run_1` directories and a misleading flat directory. Generated fixtures and
+results stay under ignored `.pwd-demo/full-test/`. Use `--reprocess-existing` to
+check the same projects again. The [test report](full_test_20261208.md) records
+the API and GUI checks and the remaining manual file-picker check.
+
 ## Reproducible source versions
 
 The distro's Git links and committed `uv.lock` are authoritative. Use
@@ -95,7 +110,7 @@ The distro's Git links and committed `uv.lock` are authoritative. Use
 | --- | --- |
 | NOMAD | `9b101b103951` |
 | NOMAD GUI | `8e3688eaa2a5` |
-| PWD parser | `6680604f228e` ([PR #18](https://github.com/FAIRmat-NFDI/nomad-parser-python-workflow-definition/pull/18)) |
+| PWD parser | `13877d7` ([PR #19](https://github.com/FAIRmat-NFDI/nomad-parser-python-workflow-definition/pull/19), pre-merge candidate) |
 | Electronic parsers | `95207c87b75b` |
 | Atomistic parsers | `c782e592159e` |
 | Run schema | `4bc2282fdd59` |

@@ -111,7 +111,7 @@ def main():
 
     print("Verified: six parsed calculations and three connected utility stages.")
     print(
-        f"Open: http://localhost:18000/nomad-oasis/gui/v2/entry/id/{upload_id}/{workflow_id}"
+        f"Open: http://localhost:18000/nomad-oasis/gui/v2/projects/{upload_id}/entries/{workflow_id}"
     )
 
 
