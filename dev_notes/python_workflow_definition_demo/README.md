@@ -73,8 +73,16 @@ The graph supplies `working_directory` inputs; these are part of the published
 example. The parser uses the graph's execution context and NOMAD's parser
 registry to identify calculation files. A directory must have exactly one
 parser-matched entry-producing file before its task becomes a reference. There
-is no special `.out` rule. Function source paths are inferred metadata, not
-attached source files.
+is no special `.out` rule. Function nodes retain their inferred module paths and
+also link uploaded source files, with descriptions and identified line ranges when available. External
+library functions retain metadata when their sources were not uploaded.
+
+The workflow also exposes three specification inputs: **PWD graph specification**,
+**PWD Python implementation**, and **PWD software environment**. Click an input's
+circle, then its label, and follow **File** to preview it. The conda file declares
+requirements; it is not installed or treated as an observed runtime environment.
+The restored QE source/environment files and their origin are documented in the
+ZIP's `README_PWD_FIXTURE.md`.
 
 For a repeatable API check, leave NOMAD running and use another terminal:
 
@@ -96,9 +104,11 @@ reprocessing the uploads:
 
 This creates four local test projects. The nested fixture contains two separate
 `run_1` directories and a misleading flat directory. Generated fixtures and
-results stay under ignored `.pwd-demo/full-test/`. Use `--reprocess-existing` to
-check the same projects again. The [test report](full_test_20261208.md) records
-the API and GUI checks and the remaining manual file-picker check.
+results stay under ignored `.pwd-demo/specification-test/`. Use
+`--reprocess-existing` to check the same projects again. The [test report](full_test_20261208.md) records
+the API and GUI checks for the earlier directory fix. The
+[current feature report](specification_files_implementation_20261208.md) records
+all three file links, source ranges, and the NOMAD 2.0 compatibility checks.
 
 ## Reproducible source versions
 
@@ -110,7 +120,7 @@ The distro's Git links and committed `uv.lock` are authoritative. Use
 | --- | --- |
 | NOMAD | `9b101b103951` |
 | NOMAD GUI | `8e3688eaa2a5` |
-| PWD parser | `13877d7` ([PR #19](https://github.com/FAIRmat-NFDI/nomad-parser-python-workflow-definition/pull/19), pre-merge candidate) |
+| PWD parser | `fbde9927da86` ([PR #20](https://github.com/FAIRmat-NFDI/nomad-parser-python-workflow-definition/pull/20), pre-merge candidate) |
 | Electronic parsers | `95207c87b75b` |
 | Atomistic parsers | `c782e592159e` |
 | Run schema | `4bc2282fdd59` |
@@ -158,7 +168,10 @@ when services are healthy. If Docker cannot be reached, start Docker Desktop or
 your Colima VM first.
 
 After parser changes, restart NOMAD and reprocess/re-upload the example; browser
-refresh alone does not rebuild stored archives. For parser checks:
+refresh alone does not rebuild stored archives. After a schema change, also
+hard-refresh the GUI (Cmd-Shift-R on macOS, Ctrl-Shift-R on Linux/Windows) to
+refresh its cached metainfo snapshot. A stale snapshot can show empty section
+cards even when the new archive data is present. For parser checks:
 
 ```bash
 uv run --frozen pytest -q packages/nomad-parser-python-workflow-definition/tests

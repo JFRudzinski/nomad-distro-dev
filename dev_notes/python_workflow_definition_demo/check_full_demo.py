@@ -1,6 +1,8 @@
 """Exercise the prepared PWD demo with fresh example and nested-directory uploads."""
 
 import argparse
+import ast
+import hashlib
 import io
 import json
 import time
@@ -8,11 +10,12 @@ import zipfile
 from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import quote, urlencode
+from urllib.request import Request, urlopen
 
 from check import API, TOKEN_URL, request_json
 
 NOTES = Path(__file__).resolve().parent
-RUNTIME = NOTES.parents[1] / ".pwd-demo/full-test"
+RUNTIME = NOTES.parents[1] / ".pwd-demo/specification-test"
 
 
 def nested_fixture():
@@ -68,7 +71,7 @@ def check_fixture(name, data, headers):
     query = urlencode(
         {
             "file_name": f"{name}.zip",
-            "upload_name": f"PWD full test {datetime.now(UTC).date().isoformat()} — {name}",
+            "upload_name": f"PWD specification test {datetime.now(UTC).date().isoformat()} — {name}",
         }
     )
     upload_id = request_json(
@@ -79,6 +82,72 @@ def check_fixture(name, data, headers):
     print(f"{name}: created {upload_id}", flush=True)
     wait_for_upload(upload_id, headers)
     return inspect_fixture(name, upload_id, headers)
+
+
+def check_specification(workflow, upload_id, headers, name):
+    files = workflow["method"]["specification_files"]
+    assert [file["role"] for file in files] == ["graph", "python_source", "environment"]
+    expected_refs = {
+        f"/workflow2/method/specification_files/{index}" for index in range(len(files))
+    }
+    actual_refs = {
+        link["section"].split("#")[-1]
+        for link in workflow["inputs"]
+        if "/method/specification_files/" in link.get("section", "")
+    }
+    assert actual_refs == expected_refs
+    contents = {}
+
+    def raw_file(path):
+        if path not in contents:
+            request = Request(
+                f"{API}/uploads/{upload_id}/raw/{quote(path, safe='/')}",
+                headers=headers,
+            )
+            with urlopen(request, timeout=30) as response:
+                contents[path] = response.read()
+        return contents[path]
+
+    for file in files:
+        assert raw_file(file["file"]), file
+        assert file["description"]
+    environment = next(file for file in files if file["role"] == "environment")
+    assert b"dependencies:" in contents[environment["file"]]
+    if name != "arithmetic":
+        assert b"qe=7.2" in contents[environment["file"]]
+    linked = []
+    for node in workflow["pwd_nodes"]:
+        source = node.get("function_source")
+        if not source or not source.get("file"):
+            continue
+        tree = ast.parse(raw_file(source["file"]))
+        function = next(
+            item
+            for item in tree.body
+            if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef))
+            and item.name == source["function_name"]
+        )
+        assert source["line_start"] <= function.lineno
+        assert source["line_end"] == function.end_lineno
+        assert source["description"]
+        linked.append(
+            {
+                key: source[key]
+                for key in ("module", "function_name", "file", "line_start", "line_end")
+            }
+        )
+    assert len(linked) == (3 if name == "arithmetic" else 9)
+    return {
+        "files": [
+            {
+                "role": file["role"],
+                "file": file["file"],
+                "sha256": hashlib.sha256(contents[file["file"]]).hexdigest(),
+            }
+            for file in files
+        ],
+        "function_links": linked,
+    }
 
 
 def inspect_fixture(name, upload_id, headers):
@@ -144,6 +213,7 @@ def inspect_fixture(name, upload_id, headers):
         "utility_group_sizes": [len(task["tasks"]) for task in utilities],
         "function_sources": len(functions),
         "targets": targets,
+        "specification": check_specification(workflow, upload_id, headers, name),
     }
     print(json.dumps(result), flush=True)
     return result
@@ -202,6 +272,7 @@ def main():
             "utility_group_sizes",
             "function_sources",
             "targets",
+            "specification",
         ):
             assert reprocessed[field] == original[field], (field, original, reprocessed)
         reprocessed["reprocessed"] = True
