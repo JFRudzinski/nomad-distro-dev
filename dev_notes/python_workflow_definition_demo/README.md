@@ -120,7 +120,7 @@ The distro's Git links and committed `uv.lock` are authoritative. Use
 | --- | --- |
 | NOMAD | `9b101b103951` |
 | NOMAD GUI | `8e3688eaa2a5` |
-| PWD parser | `fbde9927da86` ([PR #20](https://github.com/FAIRmat-NFDI/nomad-parser-python-workflow-definition/pull/20), pre-merge candidate) |
+| PWD parser | `29fbe50` ([PR #20](https://github.com/FAIRmat-NFDI/nomad-parser-python-workflow-definition/pull/20), pre-merge candidate) |
 | Electronic parsers | `95207c87b75b` |
 | Atomistic parsers | `c782e592159e` |
 | Run schema | `4bc2282fdd59` |

@@ -104,3 +104,11 @@ These IDs are specific to this running demo and do not transfer to a fresh clone
 - [quantum_espresso](http://localhost:18000/nomad-oasis/gui/v2/projects/iLF2X3bNTqmR0Kqk5ZIj-A/entries/_t4eLQAP-drSeicxzfOlAF3Mugph)
 - [data_export](http://localhost:18000/nomad-oasis/gui/v2/projects/wZtCPsT7Rai1wi6nz4PoRg/entries/tGNhaug-sFmUrX1KL29iFvYaEO9E)
 - [data_export_nested](http://localhost:18000/nomad-oasis/gui/v2/projects/D7QBB3SyRPi0Nv9IQjXxSw/entries/_EdHhkrsnpU-0v_4fdwc9QW_He6o)
+
+## Preliminary review follow-up — 9 December 2026
+
+Parser commit `29fbe50` tightens the cumulative read/attempt limits, adds 12
+regressions, simplifies the companion-file docstring, and clarifies the source
+inspection guarantees. Both environments now pass **129 tests**. See the
+[review report and prepared replies](pr20_preliminary_review_followup_20261209.md)
+for the final validation and thread dispositions.
