@@ -1,3 +1,24 @@
 [submodule "packages/nomad-FAIR"]
 	path = packages/nomad-FAIR
 	url = https://gitlab.mpcdf.mpg.de/nomad-lab/nomad-FAIR.git
+[submodule "packages/nomad-simulations"]
+	path = packages/nomad-simulations
+	url = https://github.com/FAIRmat-NFDI/nomad-simulations.git
+[submodule "packages/simulation-parsers"]
+	path = packages/simulation-parsers
+	url = https://github.com/FAIRmat-NFDI/nomad-parser-plugins-simulation.git
+[submodule "packages/nomad-schema-plugin-nmr"]
+	path = packages/nomad-schema-plugin-nmr
+	url = https://github.com/FAIRmat-NFDI/nomad-schema-plugin-nmr.git
+[submodule "packages/nomad-results-normalizer"]
+	path = packages/nomad-results-normalizer
+	url = https://github.com/FAIRmat-NFDI/nomad-results-normalizer.git
+[submodule "packages/nomad-schema-plugin-run"]
+	path = packages/nomad-schema-plugin-run
+	url = https://github.com/nomad-coe/nomad-schema-plugin-run.git
+[submodule "packages/nomad-gui"]
+	path = packages/nomad-gui
+	url = https://gitlab.mpcdf.mpg.de/nomad-lab/nomad-gui.git
+[submodule "packages/nomad-simulation-apps"]
+	path = packages/nomad-simulation-apps
+	url = https://github.com/FAIRmat-NFDI/nomad-app-plugins-simulation.git
