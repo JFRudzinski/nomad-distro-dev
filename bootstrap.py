@@ -20,6 +20,17 @@ def main():
         present = subprocess.run(['git', '-C', str(destination), 'cat-file', '-e', revision + '^{commit}'], capture_output=True)
         if present.returncode:
             bundle = ROOT / 'source-bundles' / (name + '.bundle')
+            prerequisites = []
+            with bundle.open('rb') as source:
+                for line in source:
+                    if line == b'\n':
+                        break
+                    if line.startswith(b'-'):
+                        prerequisites.append(line[1:41].decode('ascii'))
+            for commit in prerequisites:
+                available = subprocess.run(['git', '-C', str(destination), 'cat-file', '-e', commit + '^{commit}'], capture_output=True)
+                if available.returncode:
+                    subprocess.run(['git', '-C', str(destination), 'fetch', '--depth=1', 'origin', commit], check=True)
             subprocess.run(['git', '-C', str(destination), 'fetch', str(bundle), 'HEAD'], check=True)
         subprocess.run(['git', '-C', str(destination), 'checkout', '--detach', revision], check=True)
     subprocess.run(['git', 'submodule', 'update', '--init', '--recursive', '--depth', '1'], check=True)
