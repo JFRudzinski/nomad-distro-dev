@@ -167,3 +167,6 @@ cython_debug/
 # Reproducible simulation setup inputs.
 !uv.lock
 !nomad.yaml
+
+# Generated local runtime data.
+/run/
